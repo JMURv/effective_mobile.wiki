@@ -1,0 +1,947 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>ctrl: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/JMURv/effective-mobile/internal/ctrl/ctrl.go (100.0%)</option>
+				
+				<option value="file1">github.com/JMURv/effective-mobile/internal/ctrl/sub.go (100.0%)</option>
+				
+				<option value="file2">github.com/JMURv/effective-mobile/internal/hdl/http/http.go (36.8%)</option>
+				
+				<option value="file3">github.com/JMURv/effective-mobile/internal/hdl/http/sub.go (100.0%)</option>
+				
+				<option value="file4">github.com/JMURv/effective-mobile/internal/repo/db/db.go (0.0%)</option>
+				
+				<option value="file5">github.com/JMURv/effective-mobile/internal/repo/db/sub.go (72.9%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package ctrl
+
+import (
+        "context"
+        "time"
+)
+
+type AppRepo interface{ subscriptionRepo }
+
+type AppCtrl interface{ subscriptionCtrl }
+
+type CacheService interface {
+        Close(ctx context.Context) error
+        GetToStruct(ctx context.Context, key string, dest any) error
+        Set(ctx context.Context, t time.Duration, key string, val any)
+        Delete(ctx context.Context, key string)
+}
+
+type Controller struct {
+        repo  AppRepo
+        cache CacheService
+}
+
+func New(repo AppRepo, cache CacheService) *Controller <span class="cov8" title="1">{
+        return &amp;Controller{
+                repo:  repo,
+                cache: cache,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package ctrl
+
+import (
+        "context"
+        "errors"
+        "fmt"
+
+        "github.com/JMURv/effective-mobile/internal/cache"
+        "github.com/JMURv/effective-mobile/internal/config"
+        "github.com/JMURv/effective-mobile/internal/dto"
+        md "github.com/JMURv/effective-mobile/internal/models"
+        "github.com/JMURv/effective-mobile/internal/repo"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+)
+
+type subscriptionCtrl interface {
+        Create(ctx context.Context, req dto.CreateSubscriptionRequest) error
+        GetByID(ctx context.Context, id uuid.UUID) (md.Subscription, error)
+        List(ctx context.Context) ([]md.Subscription, error)
+        Update(ctx context.Context, id uuid.UUID, req dto.UpdateSubscriptionRequest) error
+        Delete(ctx context.Context, id uuid.UUID) error
+        CalculateTotalCost(
+                ctx context.Context,
+                req dto.CalculateTotalCostRequest,
+        ) (dto.CalculateTotalCostResponse, error)
+}
+
+type subscriptionRepo interface {
+        Create(ctx context.Context, req dto.CreateSubscriptionRequest) (md.Subscription, error)
+        GetByID(ctx context.Context, id uuid.UUID) (md.Subscription, error)
+        List(ctx context.Context) ([]md.Subscription, error)
+        Update(
+                ctx context.Context,
+                id uuid.UUID,
+                req dto.UpdateSubscriptionRequest,
+        ) (md.Subscription, error)
+        Delete(ctx context.Context, id uuid.UUID) error
+        CalculateTotalCost(
+                ctx context.Context,
+                req dto.CalculateTotalCostRequest,
+        ) (int64, error)
+}
+
+func (c *Controller) List(ctx context.Context) ([]md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.List.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res := make([]md.Subscription, 0, config.DefaultSize)
+        if err := c.cache.GetToStruct(ctx, cache.ListSubKey, &amp;res); err == nil </span><span class="cov8" title="1">{
+                return res, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.List(ctx)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">c.cache.Set(ctx, config.DefaultCacheTime, cache.ListSubKey, res)
+        return res, nil</span>
+}
+
+func (c *Controller) GetByID(ctx context.Context, id uuid.UUID) (md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.GetByID.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res := md.Subscription{}
+        if err := c.cache.GetToStruct(ctx, fmt.Sprintf(cache.SubKey, id), &amp;res); err == nil </span><span class="cov8" title="1">{
+                return res, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.GetByID(ctx, id)
+        if err != nil </span><span class="cov8" title="1">{
+                if errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                        return md.Subscription{}, ErrNotFound
+                }</span>
+                <span class="cov8" title="1">return res, err</span>
+        }
+
+        <span class="cov8" title="1">c.cache.Set(ctx, config.DefaultCacheTime, fmt.Sprintf(cache.SubKey, res.ID), res)
+        return res, nil</span>
+}
+
+func (c *Controller) Create(ctx context.Context, req dto.CreateSubscriptionRequest) error <span class="cov8" title="1">{
+        const op = "sub.Create.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res, err := c.repo.Create(ctx, req)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">c.cache.Set(ctx, config.DefaultCacheTime, fmt.Sprintf(cache.SubKey, res.ID), res)
+        c.cache.Delete(ctx, cache.ListSubKey)
+        return nil</span>
+}
+
+func (c *Controller) Update(
+        ctx context.Context,
+        id uuid.UUID,
+        req dto.UpdateSubscriptionRequest,
+) error <span class="cov8" title="1">{
+        const op = "sub.Update.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res, err := c.repo.Update(ctx, id, req)
+        if err != nil </span><span class="cov8" title="1">{
+                if errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                        return ErrNotFound
+                }</span>
+                <span class="cov8" title="1">return err</span>
+        }
+
+        <span class="cov8" title="1">c.cache.Set(ctx, config.DefaultCacheTime, fmt.Sprintf(cache.SubKey, id), res)
+        return nil</span>
+}
+
+func (c *Controller) Delete(ctx context.Context, id uuid.UUID) error <span class="cov8" title="1">{
+        const op = "sub.Delete.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        err := c.repo.Delete(ctx, id)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">c.cache.Delete(ctx, cache.ListSubKey)
+        return nil</span>
+}
+
+func (c *Controller) CalculateTotalCost(
+        ctx context.Context,
+        req dto.CalculateTotalCostRequest,
+) (dto.CalculateTotalCostResponse, error) <span class="cov8" title="1">{
+        const op = "sub.CalculateTotalCost.ctrl"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res, err := c.repo.CalculateTotalCost(ctx, req)
+        if err != nil </span><span class="cov8" title="1">{
+                return dto.CalculateTotalCostResponse{}, err
+        }</span>
+
+        <span class="cov8" title="1">return dto.CalculateTotalCostResponse{
+                TotalCost: res,
+        }, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package http
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "net/http"
+        "time"
+
+        _ "github.com/JMURv/effective-mobile/api/rest/v1"
+        "github.com/JMURv/effective-mobile/internal/ctrl"
+        mid "github.com/JMURv/effective-mobile/internal/hdl/http/middleware"
+        "github.com/JMURv/effective-mobile/internal/hdl/http/utils"
+        "github.com/go-chi/chi/v5"
+        "github.com/go-chi/chi/v5/middleware"
+        httpSwagger "github.com/swaggo/http-swagger"
+        "go.uber.org/zap"
+)
+
+type Handler struct {
+        Router *chi.Mux
+        srv    *http.Server
+        ctrl   ctrl.AppCtrl
+}
+
+func New(ctrl ctrl.AppCtrl) *Handler <span class="cov8" title="1">{
+        r := chi.NewRouter()
+        r.Use(
+                mid.Logger(zap.L()),
+                middleware.StripSlashes,
+                middleware.RequestID,
+                middleware.Recoverer,
+                mid.Prometheus,
+                mid.OT,
+        )
+
+        hdl := &amp;Handler{
+                Router: r,
+                ctrl:   ctrl,
+        }
+
+        hdl.RegisterSubscriptionRoutes()
+        r.Get("/swagger/*", httpSwagger.WrapHandler)
+        r.Get(
+                "/health", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        utils.SuccessResponse(w, http.StatusOK, "OK")
+                }</span>,
+        )
+        <span class="cov8" title="1">return hdl</span>
+}
+
+func (h *Handler) Start(port int) <span class="cov0" title="0">{
+        h.srv = &amp;http.Server{
+                Handler:      h.Router,
+                Addr:         fmt.Sprintf(":%v", port),
+                WriteTimeout: 15 * time.Second,
+                ReadTimeout:  15 * time.Second,
+                IdleTimeout:  60 * time.Second,
+        }
+
+        zap.L().Info(
+                "Starting HTTP server",
+                zap.String("addr", h.srv.Addr),
+        )
+
+        err := h.srv.ListenAndServe()
+        if err != nil &amp;&amp; !errors.Is(err, http.ErrServerClosed) </span><span class="cov0" title="0">{
+                zap.L().Error("Server error", zap.Error(err))
+        }</span>
+}
+
+func (h *Handler) Close(ctx context.Context) error <span class="cov0" title="0">{
+        done := make(chan error, 1)
+        go func() </span><span class="cov0" title="0">{
+                done &lt;- h.srv.Shutdown(ctx)
+        }</span>()
+
+        <span class="cov0" title="0">select </span>{
+        case &lt;-ctx.Done():<span class="cov0" title="0">
+                return ctx.Err()</span>
+        case err := &lt;-done:<span class="cov0" title="0">
+                return err</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package http
+
+import (
+        "net/http"
+
+        "github.com/JMURv/effective-mobile/internal/dto"
+        "github.com/JMURv/effective-mobile/internal/hdl/http/utils"
+        _ "github.com/JMURv/effective-mobile/internal/models"
+        "github.com/go-chi/chi/v5"
+        "github.com/google/uuid"
+)
+
+func (h *Handler) RegisterSubscriptionRoutes() <span class="cov8" title="1">{
+        h.Router.Post("/subscriptions", h.createSubscription)
+        h.Router.Get("/subscriptions", h.listSubscriptions)
+        h.Router.Get("/subscriptions/{id}", h.getSubscriptionByID)
+        h.Router.Put("/subscriptions/{id}", h.updateSubscription)
+        h.Router.Delete("/subscriptions/{id}", h.deleteSubscription)
+        h.Router.Post("/subscriptions/total", h.calculateTotalCost)
+}</span>
+
+// createSubscription godoc
+//
+//        @Summary                Create subscription
+//        @Description        Create a new subscription
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Param                        request        body        dto.CreateSubscriptionRequest        true        "Subscription payload"
+//        @Success                201
+//        @Failure                400        {object}        utils.ErrorsResponse
+//        @Failure                500        {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions [post]
+func (h *Handler) createSubscription(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := dto.CreateSubscriptionRequest{}
+        if ok := utils.ParseAndValidate(w, r, &amp;req); !ok </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.Create(r.Context(), req)
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.StatusResponse(w, http.StatusCreated)</span>
+}
+
+// getSubscriptionByID godoc
+//
+//        @Summary                Get subscription by ID
+//        @Description        Get a single subscription by UUID
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Param                        id        path                string        true        "Subscription ID"
+//        @Success                200        {object}        models.Subscription
+//        @Failure                400        {object}        utils.ErrorsResponse
+//        @Failure                404        {object}        utils.ErrorsResponse
+//        @Failure                500        {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions/{id} [get]
+func (h *Handler) getSubscriptionByID(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        id, err := uuid.Parse(chi.URLParam(r, "id"))
+        if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.GetByID(r.Context(), id)
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, res)</span>
+}
+
+// listSubscriptions godoc
+//
+//        @Summary                List subscriptions
+//        @Description        Get all subscriptions
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Success                200        {array}                models.Subscription
+//        @Failure                500        {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions [get]
+func (h *Handler) listSubscriptions(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        res, err := h.ctrl.List(r.Context())
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, res)</span>
+}
+
+// updateSubscription godoc
+//
+//        @Summary                Update subscription
+//        @Description        Update subscription by ID
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Param                        id                path        string                                                        true        "Subscription ID"
+//        @Param                        request        body        dto.UpdateSubscriptionRequest        true        "Update payload"
+//        @Success                200
+//        @Failure                400        {object}        utils.ErrorsResponse
+//        @Failure                404        {object}        utils.ErrorsResponse
+//        @Failure                500        {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions/{id} [put]
+func (h *Handler) updateSubscription(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        id, err := uuid.Parse(chi.URLParam(r, "id"))
+        if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := dto.UpdateSubscriptionRequest{}
+        if ok := utils.ParseAndValidate(w, r, &amp;req); !ok </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.Update(r.Context(), id, req)
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.StatusResponse(w, http.StatusOK)</span>
+}
+
+// deleteSubscription godoc
+//
+//        @Summary                Delete subscription
+//        @Description        Delete subscription by ID
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Param                        id        path        string        true        "Subscription ID"
+//        @Success                204
+//        @Failure                400        {object}        utils.ErrorsResponse
+//        @Failure                404        {object}        utils.ErrorsResponse
+//        @Failure                500        {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions/{id} [delete]
+func (h *Handler) deleteSubscription(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        id, err := uuid.Parse(chi.URLParam(r, "id"))
+        if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.Delete(r.Context(), id)
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.StatusResponse(w, http.StatusNoContent)</span>
+}
+
+// calculateTotalCost godoc
+//
+//        @Summary                Calculate total subscription cost
+//        @Description        Calculate total cost for subscriptions within a period
+//        @Tags                        subscriptions
+//        @Accept                        json
+//        @Produce                json
+//        @Param                        request        body                dto.CalculateTotalCostRequest        true        "Calculation payload"
+//        @Success                200                {object}        dto.CalculateTotalCostResponse
+//        @Failure                400                {object}        utils.ErrorsResponse
+//        @Failure                500                {object}        utils.ErrorsResponse
+//        @Router                        /subscriptions/total [post]
+func (h *Handler) calculateTotalCost(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := dto.CalculateTotalCostRequest{}
+        if ok := utils.ParseAndValidate(w, r, &amp;req); !ok </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.CalculateTotalCost(r.Context(), req)
+        if err != nil </span><span class="cov8" title="1">{
+                utils.HandleError(w, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, res)</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package db
+
+import (
+        "context"
+        "database/sql"
+        "fmt"
+        "os"
+
+        "github.com/JMURv/effective-mobile/internal/config"
+        _ "github.com/jackc/pgx/v5/stdlib"
+        "github.com/jmoiron/sqlx"
+        "github.com/pressly/goose/v3"
+        "go.uber.org/zap"
+)
+
+type Repository struct {
+        conn *sqlx.DB
+}
+
+func New(config config.Config) *Repository <span class="cov0" title="0">{
+        conn, err := sqlx.Open(
+                "pgx", fmt.Sprintf(
+                        "postgres://%s:%s@%s:%d/%s?sslmode=disable",
+                        config.DB.User,
+                        config.DB.Password,
+                        config.DB.Host,
+                        config.DB.Port,
+                        config.DB.Database,
+                ),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("failed to connect to the database", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">if err = conn.Ping(); err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("failed to ping the database", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">if err = applyMigrations(conn.DB); err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("failed to apply migrations", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">mustPrecreate(config, conn.DB)
+        return &amp;Repository{conn: conn}</span>
+}
+
+func (r *Repository) Close(ctx context.Context) error <span class="cov0" title="0">{
+        done := make(chan error, 1)
+        go func() </span><span class="cov0" title="0">{
+                done &lt;- r.conn.Close()
+        }</span>()
+
+        <span class="cov0" title="0">select </span>{
+        case &lt;-ctx.Done():<span class="cov0" title="0">
+                return ctx.Err()</span>
+        case err := &lt;-done:<span class="cov0" title="0">
+                return err</span>
+        }
+}
+
+func applyMigrations(db *sql.DB) error <span class="cov0" title="0">{
+        err := goose.SetDialect("postgres")
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("failed to set postgres dialect", zap.Error(err))
+                return err
+        }</span>
+
+        <span class="cov0" title="0">path := "migrations"
+        if envPath := os.Getenv("MIGRATIONS_PATH"); envPath != "" </span><span class="cov0" title="0">{
+                path = envPath
+        }</span>
+
+        <span class="cov0" title="0">err = goose.Up(db, path)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">zap.L().Info("migrations applied")
+        return nil</span>
+}
+
+func mustPrecreate(conf config.Config, db *sql.DB) {<span class="cov0" title="0">}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package db
+
+import (
+        "context"
+        "database/sql"
+        "errors"
+
+        "github.com/JMURv/effective-mobile/internal/dto"
+        md "github.com/JMURv/effective-mobile/internal/models"
+        "github.com/JMURv/effective-mobile/internal/repo"
+        sq "github.com/Masterminds/squirrel"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+)
+
+func (r *Repository) Create(
+        ctx context.Context,
+        req dto.CreateSubscriptionRequest,
+) (md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.Create.repo"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        builder := sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
+        query := builder.
+                Insert("subscriptions").
+                Columns(
+                        "service_name",
+                        "price",
+                        "user_id",
+                        "start_date",
+                        "end_date",
+                ).
+                Values(
+                        req.ServiceName,
+                        req.Price,
+                        req.UserID,
+                        req.StartDate,
+                        req.EndDate,
+                ).
+                Suffix(`
+                        RETURNING
+                                id,
+                                service_name,
+                                price,
+                                user_id,
+                                start_date,
+                                end_date,
+                                created_at,
+                                updated_at
+                `)
+
+        sqlQuery, args, err := query.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return md.Subscription{}, err
+        }</span>
+
+        <span class="cov8" title="1">res := md.Subscription{}
+        if err = r.conn.GetContext(ctx, &amp;res, sqlQuery, args...); err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("failed to create subscription", zap.String("op", op), zap.Error(err))
+                return md.Subscription{}, err
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) GetByID(
+        ctx context.Context,
+        id uuid.UUID,
+) (md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.GetByID.repo"
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        builder := sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
+        query := builder.
+                Select(
+                        "id",
+                        "service_name",
+                        "price",
+                        "user_id",
+                        "start_date",
+                        "end_date",
+                        "created_at",
+                        "updated_at",
+                ).
+                From("subscriptions").
+                Where(sq.Eq{"id": id})
+
+        sqlQuery, args, err := query.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return md.Subscription{}, err
+        }</span>
+
+        <span class="cov8" title="1">res := md.Subscription{}
+        if err = r.conn.GetContext(ctx, &amp;res, sqlQuery, args...); err != nil </span><span class="cov8" title="1">{
+                if errors.Is(err, sql.ErrNoRows) </span><span class="cov8" title="1">{
+                        zap.L().Info("subscription not found", zap.String("op", op))
+                        return md.Subscription{}, repo.ErrNotFound
+                }</span>
+
+                <span class="cov0" title="0">zap.L().Error(
+                        "failed to get subscription",
+                        zap.String("op", op),
+                        zap.Error(err),
+                )
+                return md.Subscription{}, err</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) List(ctx context.Context) ([]md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.List.repo"
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        builder := sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
+        query := builder.
+                Select(
+                        "id",
+                        "service_name",
+                        "price",
+                        "user_id",
+                        "start_date",
+                        "end_date",
+                        "created_at",
+                        "updated_at",
+                ).
+                From("subscriptions").
+                OrderBy("created_at DESC")
+
+        sqlQuery, args, err := query.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">var res []md.Subscription
+        if err = r.conn.SelectContext(ctx, &amp;res, sqlQuery, args...); err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("failed to list subscriptions", zap.String("op", op), zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) Update(
+        ctx context.Context,
+        id uuid.UUID,
+        req dto.UpdateSubscriptionRequest,
+) (md.Subscription, error) <span class="cov8" title="1">{
+        const op = "sub.Update.repo"
+
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        builder := sq.StatementBuilder.
+                PlaceholderFormat(sq.Dollar).
+                Update("subscriptions").
+                Where(sq.Eq{"id": id}).
+                Set("updated_at", sq.Expr("NOW()"))
+
+        if req.ServiceName != nil </span><span class="cov8" title="1">{
+                builder = builder.Set("service_name", *req.ServiceName)
+        }</span>
+
+        <span class="cov8" title="1">if req.Price != nil </span><span class="cov8" title="1">{
+                builder = builder.Set("price", *req.Price)
+        }</span>
+
+        <span class="cov8" title="1">if req.StartDate != nil </span><span class="cov0" title="0">{
+                builder = builder.Set("start_date", *req.StartDate)
+        }</span>
+
+        <span class="cov8" title="1">if req.EndDate != nil </span><span class="cov0" title="0">{
+                builder = builder.Set("end_date", *req.EndDate)
+        }</span>
+
+        <span class="cov8" title="1">builder = builder.Suffix(`
+                RETURNING
+                        id,
+                        service_name,
+                        price,
+                        user_id,
+                        start_date,
+                        end_date,
+                        created_at,
+                        updated_at
+        `)
+
+        sqlQuery, args, err := builder.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return md.Subscription{}, err
+        }</span>
+
+        <span class="cov8" title="1">res := md.Subscription{}
+        if err = r.conn.GetContext(ctx, &amp;res, sqlQuery, args...); err != nil </span><span class="cov8" title="1">{
+                if errors.Is(err, sql.ErrNoRows) </span><span class="cov8" title="1">{
+                        zap.L().Info("subscription not found", zap.String("op", op))
+                        return md.Subscription{}, repo.ErrNotFound
+                }</span>
+
+                <span class="cov0" title="0">zap.L().Error("failed to update subscription", zap.String("op", op), zap.Error(err))
+                return md.Subscription{}, err</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) Delete(
+        ctx context.Context,
+        id uuid.UUID,
+) error <span class="cov8" title="1">{
+        const op = "sub.Delete.repo"
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        query := sq.StatementBuilder.
+                PlaceholderFormat(sq.Dollar).
+                Delete("subscriptions").
+                Where(sq.Eq{"id": id})
+
+        sqlQuery, args, err := query.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if _, err = r.conn.ExecContext(ctx, sqlQuery, args...); err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("failed to delete subscription", zap.String("op", op), zap.Error(err))
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (r *Repository) CalculateTotalCost(
+        ctx context.Context,
+        req dto.CalculateTotalCostRequest,
+) (int64, error) <span class="cov8" title="1">{
+        const op = "sub.CalculateTotalCost.repo"
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        query := sq.StatementBuilder.
+                PlaceholderFormat(sq.Dollar).
+                Select("COALESCE(SUM(price), 0)").
+                From("subscriptions").
+                Where(sq.Eq{
+                        "user_id":      req.UserID,
+                        "service_name": req.ServiceName,
+                }).
+                Where(sq.LtOrEq{
+                        "start_date": req.To,
+                }).
+                Where(
+                        sq.Or{
+                                sq.Expr("end_date IS NULL"),
+                                sq.GtOrEq{
+                                        "end_date": req.From,
+                                },
+                        },
+                )
+
+        sqlQuery, args, err := query.ToSql()
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error while building query", zap.Error(err))
+                return 0, err
+        }</span>
+
+        <span class="cov8" title="1">var total int64
+        err = r.conn.GetContext(ctx, &amp;total, sqlQuery, args...)
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("failed to calculate total cost", zap.String("op", op), zap.Error(err))
+                return 0, err
+        }</span>
+
+        <span class="cov8" title="1">return total, nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
